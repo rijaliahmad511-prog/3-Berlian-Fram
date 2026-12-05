@@ -1,0 +1,2356 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aplikasi Pembukuan & Stok Harian Usaha Telur & Pakan</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+
+    /* Hilangkan spinner input angka bawaan browser agar rapi di HP & Desktop */
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* Custom Scrollbar untuk tabel responsif */
+    .table-scroll::-webkit-scrollbar {
+      height: 8px;
+      width: 8px;
+    }
+    .table-scroll::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 6px;
+    }
+    .table-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Input tabel agar menyatu bersih */
+    .cell-input {
+      width: 100%;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      padding: 4px 6px;
+      font-size: 13px;
+      transition: all 0.15s ease;
+    }
+    .cell-input:hover {
+      background-color: #f8fafc;
+      border-color: #cbd5e1;
+    }
+    .cell-input:focus {
+      outline: none;
+      background-color: #ffffff;
+      border-color: #dc2626;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.15);
+    }
+
+    /* Penanda sel otomatis vs manual */
+    .cell-auto {
+      background-color: #fefce8;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    .cell-manual {
+      background-color: #eff6ff;
+      font-weight: 600;
+      color: #1d4ed8;
+    }
+
+    /* ================== ATURAN CETAK A4 PDF ================== */
+    @media screen {
+      #print-area {
+        display: none;
+      }
+    }
+
+    @media print {
+      body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+      }
+
+      #app-shell {
+        display: none !important;
+      }
+
+      #print-area {
+        display: block !important;
+        width: 100%;
+        color: #000000;
+        font-family: Arial, Helvetica, sans-serif;
+      }
+
+      .print-page {
+        page-break-after: always;
+        break-after: page;
+        padding: 4mm 2mm;
+        box-sizing: border-box;
+      }
+      .print-page:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+
+      .print-table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 9.5pt;
+      }
+      .print-table th,
+      .print-table td {
+        border: 1.2px solid #000000;
+        padding: 4px 5px;
+        vertical-align: middle;
+      }
+      .print-table-tall td {
+        height: 23px;
+      }
+      .print-table-bon td {
+        height: 25px;
+      }
+      .print-table-pakan td {
+        height: 27px;
+      }
+      .print-header-red {
+        background-color: #b91c1c !important;
+        color: #ffffff !important;
+        font-weight: bold;
+        text-align: center;
+      }
+      .print-header-amber {
+        background-color: #f59e0b !important;
+        color: #000000 !important;
+        font-weight: bold;
+        text-align: center;
+      }
+      .print-sub-yellow {
+        background-color: #fef3c7 !important;
+      }
+    }
+  </style>
+  <!-- Placeholder orientasi cetak dinamis -->
+  <style id="dynamic-print-orientation">
+    @page {
+      size: A4 landscape;
+      margin: 8mm;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ===================================================================== -->
+  <!-- ANTARMUKA UTAMA APLIKASI (LAYAR HP & DESKTOP)                         -->
+  <!-- ===================================================================== -->
+  <!-- PANEL KONEKSI PENYIMPANAN ONLINE -->
+  <section id="cloud-panel" class="bg-slate-900 text-white p-4 sm:p-5">
+    <div class="max-w-[1440px] mx-auto flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="min-w-0">
+        <div class="font-extrabold flex items-center gap-2"><i class="ph-fill ph-cloud-check text-emerald-400 text-xl"></i> Penyimpanan Online</div>
+        <p id="cloud-message" class="text-xs sm:text-sm text-slate-300 mt-1">Mode lokal aktif. Hubungkan Supabase agar data bisa dipakai bersama dari beberapa HP.</p>
+      </div>
+      <form id="cloud-auth-form" class="flex flex-col sm:flex-row gap-2 sm:items-center">
+        <input id="cloud-email" type="email" autocomplete="username" placeholder="Email akun" class="rounded-lg px-3 py-2 text-sm text-slate-900 min-w-0" required />
+        <input id="cloud-password" type="password" autocomplete="current-password" placeholder="Kata sandi" class="rounded-lg px-3 py-2 text-sm text-slate-900 min-w-0" required />
+        <button id="cloud-login-btn" type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-sm font-bold">Login</button>
+        <button id="cloud-signup-btn" type="button" class="rounded-lg bg-slate-700 hover:bg-slate-600 px-4 py-2 text-sm font-bold">Daftar</button>
+        <button id="cloud-logout-btn" type="button" class="hidden rounded-lg bg-red-700 hover:bg-red-800 px-4 py-2 text-sm font-bold">Keluar</button>
+      </form>
+    </div>
+  </section>
+
+  <div id="app-shell" class="flex-1 flex flex-col">
+
+    <!-- Top Header Bar -->
+    <header class="bg-gradient-to-r from-red-800 via-red-700 to-amber-700 text-white shadow-lg sticky top-0 z-30">
+      <div class="max-w-[1440px] mx-auto px-3 sm:px-6 py-3 sm:py-4">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+          <!-- Judul & Status Simpan -->
+          <div class="flex items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-amber-400 text-red-950 flex items-center justify-center shadow-md shrink-0">
+                <i class="ph-fill ph-egg-crack text-2xl"></i>
+              </div>
+              <div>
+                <h1 class="text-base sm:text-xl font-extrabold tracking-tight leading-tight">
+                  Pembukuan & Stok Harian Usaha Telur & Pakan
+                </h1>
+                <div class="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-amber-100">
+                  <span id="save-status-badge" class="inline-flex items-center gap-1 bg-black/25 px-2 py-0.5 rounded-full">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    <span id="save-status-text">Tersimpan Otomatis</span>
+                  </span>
+                  <span class="hidden sm:inline opacity-80">• Siap disinkronkan ke cloud setelah login</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Kontrol Periode & Tombol Aksi Global -->
+          <div class="flex flex-wrap items-center gap-2">
+            <!-- Pemilih Bulan & Tahun -->
+            <div class="flex items-center bg-white/15 backdrop-blur-sm rounded-xl p-1 border border-white/20">
+              <label for="select-month" class="sr-only">Bulan</label>
+              <select id="select-month" class="bg-transparent text-white font-semibold text-xs sm:text-sm px-2.5 py-1.5 rounded-lg focus:outline-none cursor-pointer">
+                <option value="0" class="text-slate-900">Januari</option>
+                <option value="1" class="text-slate-900">Februari</option>
+                <option value="2" class="text-slate-900">Maret</option>
+                <option value="3" class="text-slate-900">April</option>
+                <option value="4" class="text-slate-900">Mei</option>
+                <option value="5" class="text-slate-900">Juni</option>
+                <option value="6" class="text-slate-900">Juli</option>
+                <option value="7" class="text-slate-900">Agustus</option>
+                <option value="8" class="text-slate-900">September</option>
+                <option value="9" class="text-slate-900">Oktober</option>
+                <option value="10" class="text-slate-900">November</option>
+                <option value="11" class="text-slate-900">Desember</option>
+              </select>
+              <span class="text-white/40">|</span>
+              <label for="select-year" class="sr-only">Tahun</label>
+              <select id="select-year" aria-label="Pilih tahun" class="bg-white text-slate-900 font-semibold text-xs sm:text-sm px-2.5 py-1.5 rounded-lg focus:outline-none cursor-pointer border border-white/40"></select>
+            </div>
+
+            <!-- Tombol Cetak / PDF -->
+            <button onclick="printActiveTab()" class="inline-flex items-center gap-1.5 bg-amber-400 hover:bg-amber-300 active:scale-95 text-red-950 font-bold text-xs sm:text-sm px-3 py-2 rounded-xl shadow transition cursor-pointer">
+              <i class="ph-bold ph-printer text-base"></i>
+              <span>Cetak / PDF A4</span>
+            </button>
+
+            <!-- Dropdown Export / Backup -->
+            <div class="relative">
+              <button id="btn-export-menu" onclick="toggleExportMenu()" class="inline-flex items-center gap-1.5 bg-white/15 hover:bg-white/25 active:scale-95 text-white font-semibold text-xs sm:text-sm px-3 py-2 rounded-xl border border-white/25 transition cursor-pointer">
+                <i class="ph-bold ph-download-simple text-base"></i>
+                <span>Ekspor & Data</span>
+                <i class="ph-bold ph-caret-down text-xs"></i>
+              </button>
+              <div id="export-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-white text-slate-800 rounded-xl shadow-2xl border border-slate-200 py-1.5 z-50 text-sm">
+                <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Ekspor Spreadsheet</div>
+                <button onclick="exportCurrentTabCSV()" class="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center gap-2.5 cursor-pointer">
+                  <i class="ph-fill ph-file-csv text-emerald-600 text-lg"></i>
+                  <div>
+                    <div class="font-semibold">Ekspor Tab Aktif (CSV)</div>
+                    <div class="text-[11px] text-slate-500">Buka langsung di Excel / WPS</div>
+                  </div>
+                </button>
+                <button onclick="exportAllExcelWorkbook()" class="w-full text-left px-3.5 py-2 hover:bg-amber-50 flex items-center gap-2.5 cursor-pointer">
+                  <i class="ph-fill ph-file-xls text-emerald-700 text-lg"></i>
+                  <div>
+                    <div class="font-semibold">Ekspor Semua 3 Laporan (.xls)</div>
+                    <div class="text-[11px] text-slate-500">Gabungan 3 formulir bulan ini</div>
+                  </div>
+                </button>
+                <div class="my-1 border-t border-slate-100"></div>
+                <div class="px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-400">Cadangan Perangkat</div>
+                <button onclick="backupJSON()" class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
+                  <i class="ph-fill ph-export text-blue-600 text-lg"></i>
+                  <div>
+                    <div class="font-semibold">Backup Semua Data (JSON)</div>
+                    <div class="text-[11px] text-slate-500">Simpan file untuk pindah HP</div>
+                  </div>
+                </button>
+                <label class="w-full text-left px-3.5 py-2 hover:bg-slate-50 flex items-center gap-2.5 cursor-pointer">
+                  <i class="ph-fill ph-import text-indigo-600 text-lg"></i>
+                  <div>
+                    <div class="font-semibold">Pulihkan Data (Restore JSON)</div>
+                    <div class="text-[11px] text-slate-500">Muat file cadangan sebelumnya</div>
+                  </div>
+                  <input type="file" id="restore-json-input" accept=".json" class="hidden" onchange="restoreJSON(event)" />
+                </label>
+                <div class="my-1 border-t border-slate-100"></div>
+                <button onclick="openResetModal()" class="w-full text-left px-3.5 py-2 hover:bg-red-50 text-red-600 flex items-center gap-2.5 cursor-pointer">
+                  <i class="ph-fill ph-trash text-lg"></i>
+                  <div>
+                    <div class="font-semibold">Reset Data Bulan Ini</div>
+                    <div class="text-[11px] text-red-400">Kosongkan tabel periode terpilih</div>
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1 space-y-5">
+
+      <!-- Ringkasan Dashboard Singkat (5 Kartu KPI) -->
+      <section aria-label="Ringkasan Keuangan & Stok" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3.5">
+        <!-- KPI 1: Stok Telur Sisa Terakhir -->
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Stok Telur Sisa</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+              <i class="ph-fill ph-egg text-lg"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpi-stok-sisa" class="text-lg sm:text-xl font-extrabold text-slate-900">0</div>
+            <div id="kpi-stok-unit" class="text-[11px] text-slate-500 mt-0.5">Butir / Kg (Akhir Bulan)</div>
+          </div>
+        </div>
+
+        <!-- KPI 2: Total Penjualan (Telur + Pakan) -->
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Penjualan Tunai</span>
+            <span class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+              <i class="ph-fill ph-trend-up text-lg"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpi-total-penjualan" class="text-base sm:text-lg font-extrabold text-emerald-700 truncate">Rp 0</div>
+            <div id="kpi-rincian-penjualan" class="text-[11px] text-slate-500 mt-0.5 truncate">Telur: Rp 0 • Pakan: Rp 0</div>
+          </div>
+        </div>
+
+        <!-- KPI 3: Total Pengeluaran Pakan -->
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Beli Pakan Ternak</span>
+            <span class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center shrink-0">
+              <i class="ph-fill ph-shopping-bag-open text-lg"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpi-pengeluaran-pakan" class="text-base sm:text-lg font-extrabold text-rose-700 truncate">Rp 0</div>
+            <div id="kpi-pakan-belum-lunas" class="text-[11px] text-slate-500 mt-0.5 truncate">Belum lunas: Rp 0</div>
+          </div>
+        </div>
+
+        <!-- KPI 4: Total Bon Belum Lunas -->
+        <div class="bg-white rounded-2xl p-3.5 sm:p-4 border border-slate-200/90 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] sm:text-xs font-semibold text-slate-500 uppercase tracking-wide">Bon Belum Lunas</span>
+            <span class="w-8 h-8 rounded-lg bg-orange-100 text-orange-700 flex items-center justify-center shrink-0">
+              <i class="ph-fill ph-receipt text-lg"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpi-bon-piutang" class="text-base sm:text-lg font-extrabold text-orange-600 truncate">Rp 0</div>
+            <div id="kpi-bon-count" class="text-[11px] text-slate-500 mt-0.5">0 pelanggan belum lunas</div>
+          </div>
+        </div>
+
+        <!-- KPI 5: Sisa Kas Akhir -->
+        <div class="col-span-2 sm:col-span-1 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-3.5 sm:p-4 shadow-md flex flex-col justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] sm:text-xs font-semibold text-amber-300 uppercase tracking-wide">Sisa Kas Akhir</span>
+            <span class="w-8 h-8 rounded-lg bg-amber-400/20 text-amber-300 flex items-center justify-center shrink-0">
+              <i class="ph-fill ph-wallet text-lg"></i>
+            </span>
+          </div>
+          <div class="mt-2">
+            <div id="kpi-sisa-kas" class="text-base sm:text-xl font-extrabold text-white truncate">Rp 0</div>
+            <div class="text-[11px] text-slate-300 mt-0.5">Saldo kas terakhir bulan ini</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Navigasi 3 Tab Utama -->
+      <nav aria-label="Formulir Operasional" class="bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-1.5">
+        <button id="tab-btn-harian" onclick="switchTab('harian')" class="tab-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer bg-red-700 text-white shadow">
+          <i class="ph-fill ph-table text-lg"></i>
+          <span>1. Laporan Penjualan & Stok Harian</span>
+        </button>
+        <button id="tab-btn-bon" onclick="switchTab('bon')" class="tab-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer text-slate-600 hover:bg-slate-100">
+          <i class="ph-fill ph-users-three text-lg"></i>
+          <span>2. Catatan Bon Penjualan Telur</span>
+        </button>
+        <button id="tab-btn-pakan" onclick="switchTab('pakan')" class="tab-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer text-slate-600 hover:bg-slate-100">
+          <i class="ph-fill ph-grains text-lg"></i>
+          <span>3. Catatan Pembelian Pakan</span>
+        </button>
+      </nav>
+
+      <!-- =================================================================== -->
+      <!-- TAB 1: LAPORAN PENJUALAN & STOK HARIAN                              -->
+      <!-- =================================================================== -->
+      <section id="panel-harian" class="space-y-4">
+        <!-- Toolbar Saldo Awal & Pengaturan Otomatis -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-red-800 uppercase tracking-tight">
+                Laporan Penjualan & Stok Harian
+              </h2>
+              <p class="text-xs text-slate-500">
+                Periode: <span id="label-periode-harian" class="font-bold text-slate-700"></span> • Otomatis menghitung Stok Sisa & Sisa Kas (klik ganda pada sel biru untuk kembali ke hitungan otomatis).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900">
+                <span class="w-2.5 h-2.5 rounded-sm bg-amber-300 inline-block"></span> Hitungan Otomatis
+              </span>
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 text-blue-800">
+                <span class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></span> Diedit Manual
+              </span>
+            </div>
+          </div>
+
+          <!-- Input Stok Awal, Kas Awal & Sinkronisasi Beli Pakan -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+            <div>
+              <label for="input-stok-awal" class="block text-xs font-bold text-slate-700 mb-1">
+                Stok Awal Telur Bulan Ini
+              </label>
+              <div class="relative">
+                <input type="text" id="input-stok-awal" inputmode="decimal" placeholder="0"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-bold text-slate-900 focus:border-red-600 focus:outline-none" />
+                <span class="absolute right-3 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-slate-400">Butir/Kg</span>
+              </div>
+            </div>
+
+            <div>
+              <label for="input-kas-awal" class="block text-xs font-bold text-slate-700 mb-1">
+                Kas Awal Bulan Ini (Rp)
+              </label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                <input type="text" id="input-kas-awal" inputmode="numeric" placeholder="0"
+                  class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm font-bold text-slate-900 focus:border-red-600 focus:outline-none" />
+              </div>
+            </div>
+
+            <div class="sm:col-span-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
+              <label class="flex items-start sm:items-center gap-2.5 cursor-pointer select-none">
+                <input type="checkbox" id="toggle-sync-pakan" checked disabled class="mt-0.5 sm:mt-0 w-4 h-4 accent-red-700 rounded" />
+                <span class="text-xs text-slate-700 leading-snug">
+                  <strong>Potong Sisa Kas Akhir Bulan otomatis</strong> dari seluruh Pembelian Pakan (Tab 3) yang berstatus <em>Lunas</em> pada bulan yang dipilih
+                </span>
+              </label>
+              <button onclick="resetAllOverridesHarian()" class="shrink-0 text-xs font-semibold text-red-700 hover:text-red-900 bg-white border border-red-200 px-2.5 py-1.5 rounded-lg shadow-xs hover:bg-red-50 transition cursor-pointer">
+                Hitung Ulang Semua
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Laporan Penjualan & Stok Harian (Tgl 1 - 31) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="table-scroll overflow-x-auto max-h-[68vh]">
+            <table class="w-full border-collapse text-xs sm:text-[13px] min-w-[1180px]">
+              <thead class="sticky top-0 z-20 shadow-sm">
+                <tr class="bg-red-800 text-white text-[11px] uppercase tracking-wider">
+                  <th class="border border-red-900 px-2 py-2.5 w-11 text-center sticky left-0 bg-red-800 z-30">TGL</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-left sticky left-11 bg-red-800 z-30">HARI</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>MASUK 1</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>MASUK 2</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>MASUK 3</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>MASUK 4</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>MASUK 5</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-24 text-right">TELUR<br/>KELUAR</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-32 text-right">UANG PENJUALAN<br/>TELUR (Rp)</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-22 text-right">STOK<br/>RETAK</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-28 text-right bg-amber-600 text-white">TOTAL STOK<br/>SISA</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-32 text-right">UANG PENJUALAN<br/>PAKAN (Rp)</th>
+                  <th class="border border-red-900 px-2 py-2.5 w-36 text-right bg-amber-600 text-white">SISA KAS<br/>(Rp)</th>
+                  <th class="border border-red-900 px-2 py-2.5 min-w-[140px] text-right">KET<br/>POTONG STOK</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-harian" class="divide-y divide-slate-200">
+                <!-- Diisi oleh JavaScript (31 baris) -->
+              </tbody>
+              <tfoot id="tfoot-harian" class="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-400 text-xs">
+                <!-- Ringkasan total kolom -->
+              </tfoot>
+            </table>
+          </div>
+        </div>
+
+        <!-- Blok Rekapitulasi Akhir Bulan (Sesuai PDF Halaman 2) -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border-2 border-red-800/20 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-sm sm:text-base font-extrabold text-red-800 uppercase tracking-wide flex items-center gap-2">
+              <i class="ph-fill ph-clipboard-text text-lg"></i>
+              Rekapitulasi Akhir Bulan
+            </h3>
+            <button onclick="resetRekapManual()" class="text-xs font-semibold text-slate-600 hover:text-red-700 underline cursor-pointer">
+              Sinkronkan dari Baris Terakhir
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-4 gap-3.5">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Total Sisa Stok Telur</label>
+              <input type="text" id="rekap-stok-akhir" inputmode="decimal"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-extrabold text-slate-900 focus:border-red-600 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Satuan Stok</label>
+              <select id="rekap-satuan-stok" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800 focus:border-red-600 focus:outline-none">
+                <option value="Butir">Butir</option>
+                <option value="Kg">Kg</option>
+                <option value="Lapik">Lapik</option>
+                <option value="Butir / Kg">Butir / Kg</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Sisa Kas Akhir Bulan (Rp)</label>
+              <div class="relative">
+                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
+                <input type="text" id="rekap-kas-akhir" inputmode="numeric"
+                  class="w-full rounded-xl border border-slate-300 pl-9 pr-3 py-2 text-sm font-extrabold text-slate-900 focus:border-red-600 focus:outline-none" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">Dibuat Oleh (Nama / Jabatan)</label>
+              <input type="text" id="rekap-dibuat-oleh" placeholder="Contoh: Admin / Manajer"
+                class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-red-600 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 2: CATATAN BON PENJUALAN TELUR                                  -->
+      <!-- =================================================================== -->
+      <section id="panel-bon" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-red-800 uppercase tracking-tight">
+                Catatan Bon Penjualan Telur
+              </h2>
+              <p class="text-xs text-slate-500">
+                Pencatatan Penjualan / Pembayaran Bon Pelanggan • Default 31 baris (Cetak A4 Portrait 2 halaman + Tanda Tangan Manajer).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Filter Status Bon -->
+              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                <button onclick="setBonFilter('all')" id="filter-bon-all" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer">Semua</button>
+                <button onclick="setBonFilter('unpaid')" id="filter-bon-unpaid" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Belum Lunas</button>
+                <button onclick="setBonFilter('paid')" id="filter-bon-paid" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Lunas</button>
+              </div>
+              <button onclick="addBonRow()" class="inline-flex items-center gap-1.5 bg-red-700 hover:bg-red-800 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-xs transition cursor-pointer">
+                <i class="ph-bold ph-plus"></i>
+                <span>Tambah Baris</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Bon -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500">Total Lapik</div>
+              <div id="sum-bon-lapik" class="text-base font-extrabold text-slate-900">0 Lapik</div>
+            </div>
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500">Total Nominal Bon</div>
+              <div id="sum-bon-total" class="text-base font-extrabold text-slate-900">Rp 0</div>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
+              <div class="text-[11px] font-semibold text-emerald-700">Sudah Lunas</div>
+              <div id="sum-bon-lunas" class="text-base font-extrabold text-emerald-700">Rp 0</div>
+            </div>
+            <div class="bg-orange-50 rounded-xl p-2.5 border border-orange-200/70">
+              <div class="text-[11px] font-semibold text-orange-700">Belum Lunas (Piutang)</div>
+              <div id="sum-bon-belum" class="text-base font-extrabold text-orange-700">Rp 0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Catatan Bon Penjualan Telur -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="table-scroll overflow-x-auto max-h-[65vh]">
+            <table class="w-full border-collapse text-xs sm:text-[13px] min-w-[760px]">
+              <thead class="sticky top-0 z-20">
+                <tr class="bg-red-800 text-white text-[11px] uppercase tracking-wider">
+                  <th class="border border-red-900 px-2 py-3 w-12 text-center">NO</th>
+                  <th class="border border-red-900 px-3 py-3 w-44 text-left">HARI / TANGGAL</th>
+                  <th class="border border-red-900 px-3 py-3 text-left">NAMA PELANGGAN</th>
+                  <th class="border border-red-900 px-3 py-3 w-32 text-right">JUMLAH (LAPIK)</th>
+                  <th class="border border-red-900 px-3 py-3 w-44 text-right">TOTAL HARGA (RP)</th>
+                  <th class="border border-red-900 px-3 py-3 w-36 text-center">LUNAS</th>
+                  <th class="border border-red-900 px-2 py-3 w-12 text-center">AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-bon" class="divide-y divide-slate-200">
+                <!-- Diisi oleh JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Nama Manajer untuk Cetak -->
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-600">
+            Blok tanda tangan <strong>"Hormat Kami / Manajer,"</strong> akan otomatis muncul di bagian bawah halaman 2 saat dicetak.
+          </div>
+          <div class="w-full sm:w-72">
+            <label for="bon-nama-manajer" class="block text-[11px] font-bold text-slate-500 mb-1">Nama Manajer (Opsional untuk Tanda Tangan)</label>
+            <input type="text" id="bon-nama-manajer" placeholder="( ........................................ )"
+              class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 focus:border-red-600 focus:outline-none" />
+          </div>
+        </div>
+      </section>
+
+      <!-- =================================================================== -->
+      <!-- TAB 3: CATATAN PENGELUARAN PEMBELIAN PAKAN                          -->
+      <!-- =================================================================== -->
+      <section id="panel-pakan" class="hidden space-y-4">
+        <div class="bg-white rounded-2xl p-4 border border-slate-200 shadow-sm space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-base sm:text-lg font-extrabold text-red-800 uppercase tracking-tight">
+                Catatan Pengeluaran Pembelian Pakan
+              </h2>
+              <p class="text-xs text-slate-500">
+                Pencatatan Biaya Pembelian Pakan Ternak • Total Harga otomatis dari <em>Jumlah × Harga Satuan</em> (bisa diedit manual).
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                <button onclick="setPakanFilter('all')" id="filter-pakan-all" class="px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer">Semua</button>
+                <button onclick="setPakanFilter('unpaid')" id="filter-pakan-unpaid" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Belum Lunas</button>
+                <button onclick="setPakanFilter('paid')" id="filter-pakan-paid" class="px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer">Lunas</button>
+              </div>
+              <button onclick="addPakanRow()" class="inline-flex items-center gap-1.5 bg-red-700 hover:bg-red-800 text-white font-bold text-xs px-3 py-2 rounded-xl shadow-xs transition cursor-pointer">
+                <i class="ph-bold ph-plus"></i>
+                <span>Tambah Baris</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Ringkasan Pembelian Pakan -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-slate-100">
+            <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-200/70">
+              <div class="text-[11px] font-semibold text-slate-500">Total Pengeluaran Pakan</div>
+              <div id="sum-pakan-total" class="text-base font-extrabold text-slate-900">Rp 0</div>
+            </div>
+            <div class="bg-emerald-50 rounded-xl p-2.5 border border-emerald-200/70">
+              <div class="text-[11px] font-semibold text-emerald-700">Sudah Lunas</div>
+              <div id="sum-pakan-lunas" class="text-base font-extrabold text-emerald-700">Rp 0</div>
+            </div>
+            <div class="bg-rose-50 rounded-xl p-2.5 border border-rose-200/70">
+              <div class="text-[11px] font-semibold text-rose-700">Belum Lunas (Hutang Pakan)</div>
+              <div id="sum-pakan-belum" class="text-base font-extrabold text-rose-700">Rp 0</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tabel Catatan Pengeluaran Pembelian Pakan -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="table-scroll overflow-x-auto max-h-[65vh]">
+            <table class="w-full border-collapse text-xs sm:text-[13px] min-w-[880px]">
+              <thead class="sticky top-0 z-20">
+                <tr class="bg-amber-600 text-white text-[11px] uppercase tracking-wider">
+                  <th class="border border-amber-700 px-2 py-3 w-12 text-center">NO</th>
+                  <th class="border border-amber-700 px-3 py-3 w-44 text-left">HARI / TANGGAL</th>
+                  <th class="border border-amber-700 px-3 py-3 text-left">JENIS PAKAN</th>
+                  <th class="border border-amber-700 px-3 py-3 w-36 text-right">JUMLAH<br/>(KARUNG/KG)</th>
+                  <th class="border border-amber-700 px-3 py-3 w-44 text-right">HARGA/KARUNG<br/>ATAU KILO (Rp)</th>
+                  <th class="border border-amber-700 px-3 py-3 w-44 text-right">TOTAL HARGA<br/>(Rp)</th>
+                  <th class="border border-amber-700 px-3 py-3 w-36 text-center">LUNAS</th>
+                  <th class="border border-amber-700 px-2 py-3 w-12 text-center">AKSI</th>
+                </tr>
+              </thead>
+              <tbody id="tbody-pakan" class="divide-y divide-slate-200">
+                <!-- Diisi oleh JavaScript -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer Aplikasi -->
+    <footer class="bg-white border-t border-slate-200 py-3 px-4 text-center text-xs text-slate-500">
+      Aplikasi Pembukuan & Stok Harian Usaha Telur & Pakan • Otomatis tersimpan di perangkat Anda.
+    </footer>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL KONFIRMASI & NOTIFIKASI (PENGGANTI ALERT / CONFIRM)             -->
+  <!-- ===================================================================== -->
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-start gap-3">
+        <div id="modal-icon-box" class="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+          <i id="modal-icon" class="ph-fill ph-warning-circle text-2xl"></i>
+        </div>
+        <div>
+          <h3 id="modal-title" class="text-base font-extrabold text-slate-900">Konfirmasi</h3>
+          <p id="modal-message" class="text-xs sm:text-sm text-slate-600 mt-1 leading-relaxed"></p>
+        </div>
+      </div>
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+        <button id="modal-cancel-btn" onclick="closeModal()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer">
+          Batal
+        </button>
+        <button id="modal-confirm-btn" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-red-700 hover:bg-red-800 text-white shadow transition cursor-pointer">
+          Ya, Lanjutkan
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifikasi Ringan -->
+  <div id="toast-banner" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+    <i class="ph-fill ph-check-circle text-emerald-400 text-lg"></i>
+    <span id="toast-text">Berhasil disimpan</span>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- AREA CETAK PDF A4 KHUSUS (TERSEMBUNYI DI LAYAR, MUNCUL SAAT PRINT)     -->
+  <!-- ===================================================================== -->
+  <div id="print-area"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGIKA JAVASCRIPT LENGKAP                                             -->
+  <!-- ===================================================================== -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script>
+    // ==================== KONSTANTA & STATE GLOBAL ====================
+    const STORAGE_KEY_PREFIX = 'usaha_telur_pakan_v1_';
+    // Isi dua nilai ini dari Supabase: Project Settings > API.
+    const SUPABASE_URL = 'https://qkllihqlroycibcuptgh.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_HWSUZhwu2t20GANtwykv1A_tbkPizrN';
+    let cloudClient = null;
+    let cloudUser = null;
+    let cloudSaveTimer = null;
+    let cloudChannel = null;
+    const CLOUD_TABLE = 'pembukuan_periode';
+
+    function cloudConfigured() {
+      return SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('MASUKKAN_') &&
+        SUPABASE_ANON_KEY.length > 30 && !SUPABASE_ANON_KEY.includes('MASUKKAN_');
+    }
+
+    function setCloudMessage(message, good = false) {
+      const el = document.getElementById('cloud-message');
+      if (el) {
+        el.textContent = message;
+        el.className = good ? 'text-xs sm:text-sm text-emerald-300 mt-1' : 'text-xs sm:text-sm text-slate-300 mt-1';
+      }
+    }
+
+    function initCloud() {
+      const form = document.getElementById('cloud-auth-form');
+      const loginBtn = document.getElementById('cloud-login-btn');
+      const signupBtn = document.getElementById('cloud-signup-btn');
+      const logoutBtn = document.getElementById('cloud-logout-btn');
+      if (!cloudConfigured() || !window.supabase) {
+        setCloudMessage('Supabase belum dikonfigurasi. Aplikasi tetap berjalan secara lokal; isi URL dan anon key Supabase di bagian konfigurasi kode untuk mengaktifkan cloud.');
+        loginBtn.disabled = signupBtn.disabled = true;
+        loginBtn.classList.add('opacity-50'); signupBtn.classList.add('opacity-50');
+        return;
+      }
+      cloudClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const email = document.getElementById('cloud-email').value.trim();
+        const password = document.getElementById('cloud-password').value;
+        loginBtn.disabled = true;
+        try {
+          const { data, error } = await cloudClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          await activateCloudUser(data.user);
+        } catch (err) { setCloudMessage('Login gagal: ' + (err.message || 'Periksa email dan kata sandi.')); }
+        finally { loginBtn.disabled = false; }
+      });
+      signupBtn.addEventListener('click', async () => {
+        const email = document.getElementById('cloud-email').value.trim();
+        const password = document.getElementById('cloud-password').value;
+        if (!email || password.length < 8) { setCloudMessage('Isi email dan kata sandi minimal 8 karakter untuk mendaftar.'); return; }
+        signupBtn.disabled = true;
+        try {
+          const { data, error } = await cloudClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (data.session && data.user) await activateCloudUser(data.user);
+          else setCloudMessage('Pendaftaran berhasil. Periksa email untuk konfirmasi, lalu login.');
+        } catch (err) { setCloudMessage('Pendaftaran gagal: ' + (err.message || 'Coba lagi.')); }
+        finally { signupBtn.disabled = false; }
+      });
+      logoutBtn.addEventListener('click', async () => {
+        await cloudClient.auth.signOut();
+        cloudUser = null;
+        if (cloudChannel) { await cloudClient.removeChannel(cloudChannel); cloudChannel = null; }
+        loginBtn.classList.remove('hidden'); signupBtn.classList.remove('hidden');
+        logoutBtn.classList.add('hidden');
+        setCloudMessage('Anda keluar. Data tetap tersimpan di perangkat ini; login kembali untuk sinkronisasi online.');
+      });
+      cloudClient.auth.getSession().then(({ data }) => {
+        if (data.session?.user) activateCloudUser(data.session.user);
+      });
+    }
+
+    async function activateCloudUser(user) {
+      cloudUser = user;
+      document.getElementById('cloud-login-btn').classList.add('hidden');
+      document.getElementById('cloud-signup-btn').classList.add('hidden');
+      document.getElementById('cloud-logout-btn').classList.remove('hidden');
+      setCloudMessage('Login sebagai ' + user.email + '. Mengambil data online…', true);
+      await loadCurrentPeriodFromCloud();
+      if (cloudChannel) await cloudClient.removeChannel(cloudChannel);
+      cloudChannel = cloudClient.channel('pembukuan-live-' + user.id)
+        .on('postgres_changes', { event: '*', schema: 'public', table: CLOUD_TABLE, filter: 'owner_id=eq.' + user.id }, async (payload) => {
+          const row = payload.new;
+          if (row && row.period_key === getStorageKey(currentYear, currentMonth)) {
+            periodData = row.data;
+            localStorage.setItem(row.period_key, JSON.stringify(periodData));
+            renderAll();
+            setCloudMessage('Data tersinkron dari perangkat lain.', true);
+          }
+        }).subscribe();
+    }
+
+    async function loadCurrentPeriodFromCloud() {
+      if (!cloudClient || !cloudUser) return;
+      const key = getStorageKey(currentYear, currentMonth);
+      try {
+        const { data, error } = await cloudClient.from(CLOUD_TABLE).select('data').eq('owner_id', cloudUser.id).eq('period_key', key).maybeSingle();
+        if (error) throw error;
+        if (data?.data) {
+          periodData = data.data;
+          localStorage.setItem(key, JSON.stringify(periodData));
+          renderAll();
+          setCloudMessage('Data ' + NAMA_BULAN[currentMonth] + ' ' + currentYear + ' berhasil dimuat dari cloud.', true);
+        } else {
+          // Migrasi data lokal ke cloud jika periode ini belum ada di database.
+          await saveCurrentPeriodToCloud();
+          setCloudMessage('Periode ini baru disimpan ke cloud dari data perangkat.', true);
+        }
+      } catch (err) { setCloudMessage('Gagal mengambil data online: ' + err.message + '. Data lokal tetap aman.'); }
+    }
+
+    async function saveCurrentPeriodToCloud() {
+      if (!cloudClient || !cloudUser || !periodData) return;
+      const key = getStorageKey(currentYear, currentMonth);
+      const { error } = await cloudClient.from(CLOUD_TABLE).upsert({
+        owner_id: cloudUser.id, period_key: key, data: periodData, updated_at: new Date().toISOString()
+      }, { onConflict: 'owner_id,period_key' });
+      if (error) throw error;
+      setCloudMessage('Tersimpan online • ' + cloudUser.email, true);
+    }
+
+    const NAMA_BULAN = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+    const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+    let activeTab = 'harian'; // 'harian' | 'bon' | 'pakan'
+    let currentMonth = new Date().getMonth();
+    let currentYear = new Date().getFullYear();
+    let bonFilter = 'all';
+    let pakanFilter = 'all';
+    let periodData = null;
+    let saveTimer = null;
+
+    // ==================== UTILITAS FORMAT ANGKA & RUPIAH ====================
+    function parseNum(val) {
+      if (val === null || val === undefined || val === '') return 0;
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      // Bersihkan format Indonesia: titik ribuan, koma desimal
+      let str = String(val).trim();
+      // Hapus prefix Rp atau spasi
+      str = str.replace(/rp\.?/gi, '').replace(/\s+/g, '');
+      // Jika mengandung koma dan titik, anggap titik ribuan & koma desimal
+      if (str.includes(',') && str.includes('.')) {
+        str = str.replace(/\./g, '').replace(',', '.');
+      } else if (str.includes(',')) {
+        str = str.replace(',', '.');
+      } else {
+        // Jika hanya titik, cek apakah pemisah ribuan (misal 150.000)
+        const parts = str.split('.');
+        if (parts.length > 2 || (parts.length === 2 && parts[1].length === 3)) {
+          str = str.replace(/\./g, '');
+        }
+      }
+      const num = parseFloat(str);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function formatRibuan(num, allowDecimal = false) {
+      if (num === null || num === undefined || num === '' || isNaN(num)) return '';
+      const n = Number(num);
+      if (n === 0) return '0';
+      if (allowDecimal && !Number.isInteger(n)) {
+        return n.toLocaleString('id-ID', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      }
+      return Math.round(n).toLocaleString('id-ID');
+    }
+
+    function formatRupiah(num) {
+      const n = Number(num) || 0;
+      const prefix = n < 0 ? '-Rp ' : 'Rp ';
+      return prefix + Math.abs(Math.round(n)).toLocaleString('id-ID');
+    }
+
+    function escapeHTML(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // ==================== INISIALISASI STRUKTUR DATA ====================
+    function getAutoDayName(year, month, day) {
+      const dateObj = new Date(year, month, day);
+      if (dateObj.getMonth() !== month) return '-'; // Tanggal tidak ada di bulan tsb (misal 31 Feb)
+      return NAMA_HARI[dateObj.getDay()];
+    }
+
+    function createDefaultPeriodData(year, month) {
+      // 31 baris untuk Laporan Penjualan & Stok Harian
+      const harian = [];
+      for (let d = 1; d <= 31; d++) {
+        harian.push({
+          tgl: d,
+          hari: getAutoDayName(year, month, d),
+          masuk1: '',
+          masuk2: '',
+          masuk3: '',
+          masuk4: '',
+          masuk5: '',
+          keluar: '',
+          uangTelur: '',
+          retak: '',
+          stokSisaManual: null, // null = otomatis
+          uangPakan: '',
+          sisaKasManual: null,  // null = otomatis
+          ket: ''
+        });
+      }
+
+      // 31 baris default untuk Catatan Bon Penjualan Telur (sesuai bon telur.pdf)
+      const bon = [];
+      for (let i = 1; i <= 31; i++) {
+        bon.push({
+          id: 'bon_' + i + '_' + Date.now(),
+          tanggal: '',
+          pelanggan: '',
+          lapik: '',
+          totalHarga: '',
+          lunas: false,
+          catatanBayar: ''
+        });
+      }
+
+      // 15 baris default untuk Catatan Pengeluaran Pembelian Pakan (sesuai bon pamakan.pdf)
+      const pakan = [];
+      for (let i = 1; i <= 15; i++) {
+        pakan.push({
+          id: 'pakan_' + i + '_' + Date.now(),
+          tanggal: '',
+          jenisPakan: '',
+          jumlah: '',
+          hargaSatuan: '',
+          totalHarga: '',
+          totalManual: false,
+          lunas: false
+        });
+      }
+
+      return {
+        year,
+        month,
+        stokAwal: '',
+        kasAwal: '',
+        syncPakanKeKas: false,
+        rekap: {
+          stokAkhirManual: null,
+          satuanStok: 'Butir / Kg',
+          kasAkhirManual: null,
+          dibuatOleh: ''
+        },
+        bonManajer: '',
+        harian,
+        bon,
+        pakan
+      };
+    }
+
+    function getStorageKey(year, month) {
+      return `${STORAGE_KEY_PREFIX}${year}_${String(month + 1).padStart(2, '0')}`;
+    }
+
+    function loadPeriodData(year, month) {
+      const key = getStorageKey(year, month);
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          // Pastikan kelengkapan properti
+          const def = createDefaultPeriodData(year, month);
+          periodData = { ...def, ...parsed, rekap: { ...def.rekap, ...(parsed.rekap || {}) } };
+          return;
+        }
+      } catch (e) {
+        console.error('Gagal memuat data:', e);
+      }
+      periodData = createDefaultPeriodData(year, month);
+    }
+
+    function triggerSave() {
+      const statusText = document.getElementById('save-status-text');
+      if (statusText) statusText.textContent = 'Menyimpan...';
+
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(() => {
+        try {
+          const key = getStorageKey(currentYear, currentMonth);
+          localStorage.setItem(key, JSON.stringify(periodData));
+          if (statusText) statusText.textContent = 'Tersimpan di perangkat';
+          if (cloudClient && cloudUser) {
+            clearTimeout(cloudSaveTimer);
+            cloudSaveTimer = setTimeout(async () => {
+              try { await saveCurrentPeriodToCloud(); if (statusText) statusText.textContent = 'Tersimpan Online'; }
+              catch (err) { setCloudMessage('Gagal menyimpan online: ' + err.message + '. Data lokal tetap tersimpan.'); if (statusText) statusText.textContent = 'Gagal sinkron online'; }
+            }, 500);
+          }
+        } catch (e) {
+          console.error('Gagal menyimpan:', e);
+          if (statusText) statusText.textContent = 'Gagal Menyimpan!';
+        }
+      }, 250);
+    }
+
+    // ==================== PERHITUNGAN OTOMATIS HARIAN ====================
+    // Total pembelian pakan LUNAS dihitung per bulan, bukan berdasarkan tanggal harian.
+    // Data pakan tersimpan pada periode bulan/tahun yang sedang dibuka.
+    function getPakanExpenseByDay() {
+      // Sengaja kosong: potongan pakan diterapkan satu kali pada Sisa Kas Akhir Bulan.
+      return {};
+    }
+
+    function getTotalPakanLunasBulan() {
+      if (!periodData || !Array.isArray(periodData.pakan)) return 0;
+      return periodData.pakan.reduce((sum, row) => {
+        const statusLunas = row.lunas === true || row.lunas === 1 ||
+          String(row.lunas).toLowerCase() === 'true' ||
+          String(row.lunas).toLowerCase() === 'lunas';
+        return sum + (statusLunas ? parseNum(row.totalHarga) : 0);
+      }, 0);
+    }
+
+    function calculateHarianRows() {
+      let runningStok = parseNum(periodData.stokAwal);
+      let runningKas = parseNum(periodData.kasAwal);
+      const pakanByDay = getPakanExpenseByDay();
+
+      let sumMasuk1 = 0, sumMasuk2 = 0, sumMasuk3 = 0, sumMasuk4 = 0, sumMasuk5 = 0, sumKeluar = 0, sumRetak = 0, sumKet = 0;
+      let sumUangTelur = 0, sumUangPakan = 0;
+
+      const computed = periodData.harian.map((row, idx) => {
+        const m1 = parseNum(row.masuk1);
+        const m2 = parseNum(row.masuk2);
+        const m3 = parseNum(row.masuk3);
+        const m4 = parseNum(row.masuk4);
+        const m5 = parseNum(row.masuk5);
+        const kl = parseNum(row.keluar);
+        const rt = parseNum(row.retak);
+        const potongKet = parseNum(row.ket);
+        const uTelur = parseNum(row.uangTelur);
+        const uPakan = parseNum(row.uangPakan);
+        const keluarPakanHariIni = pakanByDay[row.tgl] || 0;
+
+        sumMasuk1 += m1;
+        sumMasuk2 += m2;
+        sumMasuk3 += m3;
+        sumMasuk4 += m4;
+        sumMasuk5 += m5;
+        sumKeluar += kl;
+        sumRetak += rt;
+        sumKet += potongKet;
+        sumUangTelur += uTelur;
+        sumUangPakan += uPakan;
+
+        const hasInput =
+          row.masuk1 !== '' || row.masuk2 !== '' || row.masuk3 !== '' || row.masuk4 !== '' || row.masuk5 !== '' ||
+          row.keluar !== '' || row.retak !== '' || row.ket !== '' || row.uangTelur !== '' ||
+          row.uangPakan !== '' || keluarPakanHariIni > 0 ||
+          row.stokSisaManual !== null || row.sisaKasManual !== null;
+
+        // Hitung stok sisa
+        // Telur retak hanya dicatat sebagai informasi, tidak mengurangi total stok sisa.
+        const autoStok = runningStok + m1 + m2 + m3 + m4 + m5 - kl - potongKet;
+        const finalStok = row.stokSisaManual !== null ? parseNum(row.stokSisaManual) : autoStok;
+        runningStok = finalStok;
+
+        // Hitung kas harian tanpa potongan pakan.
+        // Pembelian pakan LUNAS dipotong sekaligus pada rekap akhir bulan.
+        const autoKas = runningKas + uTelur + uPakan;
+        const finalKas = row.sisaKasManual !== null
+          ? parseNum(row.sisaKasManual)
+          : autoKas;
+        runningKas = finalKas;
+
+        return {
+          ...row,
+          computedStok: finalStok,
+          computedKas: finalKas,
+          keluarPakanHariIni,
+          hasInput
+        };
+      });
+
+      return {
+        rows: computed,
+        lastStok: runningStok,
+        lastKas: runningKas,
+        totals: {
+          sumMasuk1,
+          sumMasuk2,
+          sumMasuk3,
+          sumMasuk4,
+          sumMasuk5,
+          sumKeluar,
+          sumRetak,
+          sumKet,
+          sumUangTelur,
+          sumUangPakan
+        }
+      };
+    }
+
+    // Potong seluruh pembelian pakan LUNAS sekali pada kas akhir bulan aktif.
+    // Tidak melihat tanggal transaksi; hanya periode bulan/tahun yang sedang dibuka.
+    function getFinalKasBulan(lastKas) {
+      const kasDasar = periodData.rekap.kasAkhirManual !== null
+        ? parseNum(periodData.rekap.kasAkhirManual)
+        : lastKas;
+      return kasDasar - getTotalPakanLunasBulan();
+    }
+
+    // ==================== RENDER TAB 1: LAPORAN HARIAN ====================
+    function renderHarian() {
+      document.getElementById('label-periode-harian').textContent = `${NAMA_BULAN[currentMonth]} ${currentYear}`;
+      document.getElementById('input-stok-awal').value = periodData.stokAwal !== '' ? formatRibuan(parseNum(periodData.stokAwal), true) : '';
+      document.getElementById('input-kas-awal').value = periodData.kasAwal !== '' ? formatRibuan(parseNum(periodData.kasAwal), false) : '';
+      document.getElementById('toggle-sync-pakan').checked = true;
+
+      const { rows, lastStok, lastKas, totals } = calculateHarianRows();
+      const tbody = document.getElementById('tbody-harian');
+
+      tbody.innerHTML = rows.map((r, idx) => {
+        const isSunday = r.hari.toLowerCase() === 'minggu';
+        const rowBg = isSunday ? 'bg-red-50/40' : 'bg-white hover:bg-slate-50/80';
+        const stokIsManual = r.stokSisaManual !== null;
+        const kasIsManual = r.sisaKasManual !== null;
+
+        const stokDisplay = (r.hasInput || parseNum(periodData.stokAwal) !== 0 || stokIsManual)
+          ? formatRibuan(r.computedStok, true)
+          : '';
+        const kasDisplay = (r.hasInput || parseNum(periodData.kasAwal) !== 0 || kasIsManual)
+          ? formatRibuan(r.computedKas, false)
+          : '';
+
+        return `
+          <tr class="${rowBg} transition-colors">
+            <td class="border border-slate-200 px-2 py-1 text-center font-bold text-slate-700 sticky left-0 ${isSunday ? 'bg-red-50' : 'bg-white'} z-10">${r.tgl}</td>
+            <td class="border border-slate-200 px-1 py-1 sticky left-11 ${isSunday ? 'bg-red-50' : 'bg-white'} z-10">
+              <input type="text" value="${escapeHTML(r.hari)}"
+                onchange="updateHarianField(${idx}, 'hari', this.value)"
+                class="cell-input font-medium ${isSunday ? 'text-red-700 font-bold' : 'text-slate-700'}" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.masuk1 !== '' ? formatRibuan(parseNum(r.masuk1), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'masuk1', this, true)"
+                class="cell-input text-right" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.masuk2 !== '' ? formatRibuan(parseNum(r.masuk2), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'masuk2', this, true)"
+                class="cell-input text-right" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.masuk3 !== '' ? formatRibuan(parseNum(r.masuk3), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'masuk3', this, true)"
+                class="cell-input text-right" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.masuk4 !== '' ? formatRibuan(parseNum(r.masuk4), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'masuk4', this, true)"
+                class="cell-input text-right" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.masuk5 !== '' ? formatRibuan(parseNum(r.masuk5), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'masuk5', this, true)"
+                class="cell-input text-right" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.keluar !== '' ? formatRibuan(parseNum(r.keluar), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'keluar', this, true)"
+                class="cell-input text-right font-semibold text-red-700" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="numeric" value="${r.uangTelur !== '' ? formatRibuan(parseNum(r.uangTelur), false) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'uangTelur', this, false)"
+                class="cell-input text-right font-semibold text-emerald-700" placeholder="Rp -" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.retak !== '' ? formatRibuan(parseNum(r.retak), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'retak', this, true)"
+                class="cell-input text-right text-amber-700" placeholder="-" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 ${stokIsManual ? 'cell-manual' : 'cell-auto'}">
+              <input type="text" inputmode="decimal" value="${stokDisplay}"
+                title="${stokIsManual ? 'Diedit manual (klik ganda untuk kembali otomatis)' : 'Dihitung otomatis (ketik untuk ubah manual)'}"
+                onfocus="unformatInput(this)"
+                onblur="saveManualOverrideHarian(${idx}, 'stokSisaManual', this, true)"
+                ondblclick="clearManualOverrideHarian(${idx}, 'stokSisaManual')"
+                class="cell-input text-right font-bold" placeholder="0" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="numeric" value="${r.uangPakan !== '' ? formatRibuan(parseNum(r.uangPakan), false) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'uangPakan', this, false)"
+                class="cell-input text-right font-semibold text-emerald-700" placeholder="Rp -" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1 ${kasIsManual ? 'cell-manual' : 'cell-auto'}">
+              <input type="text" inputmode="numeric" value="${kasDisplay}"
+                title="${kasIsManual ? 'Diedit manual (klik ganda untuk kembali otomatis)' : 'Dihitung otomatis (ketik untuk ubah manual)'}"
+                onfocus="unformatInput(this)"
+                onblur="saveManualOverrideHarian(${idx}, 'sisaKasManual', this, false)"
+                ondblclick="clearManualOverrideHarian(${idx}, 'sisaKasManual')"
+                class="cell-input text-right font-bold" placeholder="Rp 0" />
+            </td>
+            <td class="border border-slate-200 px-1 py-1">
+              <input type="text" inputmode="decimal" value="${r.ket !== '' ? formatRibuan(parseNum(r.ket), true) : ''}"
+                onfocus="unformatInput(this)" onblur="formatAndSaveHarian(${idx}, 'ket', this, true)"
+                class="cell-input text-right text-red-700 font-semibold" placeholder="0" title="Masukkan jumlah stok yang ingin dikurangi dari total stok sisa" />
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      // Footer total kolom
+      document.getElementById('tfoot-harian').innerHTML = `
+        <tr>
+          <td colspan="2" class="border border-slate-300 px-3 py-2.5 text-right uppercase tracking-wider sticky left-0 bg-slate-100 z-10">Total Bulan Ini</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right">${formatRibuan(totals.sumMasuk1, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right">${formatRibuan(totals.sumMasuk2, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right">${formatRibuan(totals.sumMasuk3, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right">${formatRibuan(totals.sumMasuk4, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right">${formatRibuan(totals.sumMasuk5, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right text-red-700">${formatRibuan(totals.sumKeluar, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right text-emerald-800">${formatRupiah(totals.sumUangTelur)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right text-amber-800">${formatRibuan(totals.sumRetak, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right bg-amber-100">${formatRibuan(lastStok, true)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right text-emerald-800">${formatRupiah(totals.sumUangPakan)}</td>
+          <td class="border border-slate-300 px-2 py-2.5 text-right bg-amber-100">${formatRupiah(getFinalKasBulan(lastKas))}</td>
+          <td class="border border-slate-300 px-2 py-2.5"></td>
+        </tr>
+      `;
+
+      // Update blok Rekapitulasi Akhir Bulan
+      const rekapStokVal = periodData.rekap.stokAkhirManual !== null
+        ? parseNum(periodData.rekap.stokAkhirManual)
+        : lastStok;
+      const rekapKasVal = getFinalKasBulan(lastKas);
+
+      document.getElementById('rekap-stok-akhir').value = formatRibuan(rekapStokVal, true);
+      document.getElementById('rekap-satuan-stok').value = periodData.rekap.satuanStok || 'Butir / Kg';
+      document.getElementById('rekap-kas-akhir').value = formatRibuan(rekapKasVal, false);
+      document.getElementById('rekap-dibuat-oleh').value = periodData.rekap.dibuatOleh || '';
+    }
+
+    function unformatInput(el) {
+      if (!el.value) return;
+      const raw = parseNum(el.value);
+      el.value = raw === 0 && el.value.trim() !== '0' ? '' : String(raw).replace('.', ',');
+      el.select();
+    }
+
+    function formatAndSaveHarian(idx, field, el, allowDecimal) {
+      const trimmed = el.value.trim();
+      if (trimmed === '') {
+        periodData.harian[idx][field] = '';
+      } else {
+        periodData.harian[idx][field] = parseNum(trimmed);
+      }
+      triggerSave();
+      renderAll();
+    }
+
+    function updateHarianField(idx, field, val) {
+      periodData.harian[idx][field] = val;
+      triggerSave();
+      updateDashboardKPIs();
+    }
+
+    function saveManualOverrideHarian(idx, field, el, allowDecimal) {
+      const trimmed = el.value.trim();
+      if (trimmed === '') {
+        periodData.harian[idx][field] = null;
+      } else {
+        periodData.harian[idx][field] = parseNum(trimmed);
+      }
+      triggerSave();
+      renderAll();
+    }
+
+    function clearManualOverrideHarian(idx, field) {
+      periodData.harian[idx][field] = null;
+      triggerSave();
+      renderAll();
+      showToast('Sel dikembalikan ke hitungan otomatis');
+    }
+
+    function resetAllOverridesHarian() {
+      periodData.harian.forEach(r => {
+        r.stokSisaManual = null;
+        r.sisaKasManual = null;
+      });
+      periodData.rekap.stokAkhirManual = null;
+      periodData.rekap.kasAkhirManual = null;
+      triggerSave();
+      renderAll();
+      showToast('Semua saldo harian & akhir bulan dihitung ulang otomatis');
+    }
+
+    function resetRekapManual() {
+      periodData.rekap.stokAkhirManual = null;
+      periodData.rekap.kasAkhirManual = null;
+      triggerSave();
+      renderAll();
+      showToast('Rekapitulasi akhir bulan disinkronkan');
+    }
+
+    // ==================== RENDER TAB 2: BON PENJUALAN TELUR ====================
+    function renderBon() {
+      const tbody = document.getElementById('tbody-bon');
+      document.getElementById('bon-nama-manajer').value = periodData.bonManajer || '';
+
+      let totalLapik = 0;
+      let totalNominal = 0;
+      let totalLunas = 0;
+      let totalBelum = 0;
+
+      periodData.bon.forEach(item => {
+        const lapik = parseNum(item.lapik);
+        const harga = parseNum(item.totalHarga);
+        totalLapik += lapik;
+        totalNominal += harga;
+        if (item.lunas) {
+          totalLunas += harga;
+        } else {
+          totalBelum += harga;
+        }
+      });
+
+      document.getElementById('sum-bon-lapik').textContent = `${formatRibuan(totalLapik, true)} Lapik`;
+      document.getElementById('sum-bon-total').textContent = formatRupiah(totalNominal);
+      document.getElementById('sum-bon-lunas').textContent = formatRupiah(totalLunas);
+      document.getElementById('sum-bon-belum').textContent = formatRupiah(totalBelum);
+
+      const filteredRows = periodData.bon
+        .map((item, originalIdx) => ({ item, originalIdx }))
+        .filter(({ item }) => {
+          if (bonFilter === 'paid') return item.lunas;
+          if (bonFilter === 'unpaid') return !item.lunas && (item.pelanggan || parseNum(item.totalHarga) > 0 || parseNum(item.lapik) > 0);
+          return true;
+        });
+
+      if (filteredRows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="7" class="py-8 text-center text-slate-400 text-xs">
+              Tidak ada data bon pada filter yang dipilih.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filteredRows.map(({ item, originalIdx }) => {
+        const isFilled = item.pelanggan || parseNum(item.totalHarga) > 0;
+        const rowClass = item.lunas
+          ? 'bg-emerald-50/40'
+          : (isFilled ? 'bg-orange-50/30' : 'bg-white hover:bg-slate-50');
+
+        return `
+          <tr class="${rowClass} transition-colors">
+            <td class="border border-slate-200 px-2 py-1.5 text-center font-bold text-slate-600">${originalIdx + 1}</td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" value="${escapeHTML(item.tanggal)}"
+                onchange="updateBonField(${originalIdx}, 'tanggal', this.value)"
+                placeholder="Senin, 01/${String(currentMonth + 1).padStart(2, '0')}"
+                class="cell-input text-slate-700" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" value="${escapeHTML(item.pelanggan)}"
+                onchange="updateBonField(${originalIdx}, 'pelanggan', this.value)"
+                placeholder="Nama pelanggan..."
+                class="cell-input font-semibold text-slate-900" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" inputmode="decimal" value="${item.lapik !== '' ? formatRibuan(parseNum(item.lapik), true) : ''}"
+                onfocus="unformatInput(this)"
+                onblur="formatAndSaveBon(${originalIdx}, 'lapik', this, true)"
+                placeholder="0"
+                class="cell-input text-right font-semibold text-slate-800" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" inputmode="numeric" value="${item.totalHarga !== '' ? formatRibuan(parseNum(item.totalHarga), false) : ''}"
+                onfocus="unformatInput(this)"
+                onblur="formatAndSaveBon(${originalIdx}, 'totalHarga', this, false)"
+                placeholder="Rp 0"
+                class="cell-input text-right font-bold text-slate-900" />
+            </td>
+            <td class="border border-slate-200 px-2 py-1 text-center">
+              <button onclick="toggleBonLunas(${originalIdx})"
+                class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer w-full ${
+                  item.lunas
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-slate-100 hover:bg-orange-100 text-slate-600 hover:text-orange-800 border border-slate-300'
+                }">
+                <i class="ph-bold ${item.lunas ? 'ph-check-circle' : 'ph-clock'}"></i>
+                <span>${item.lunas ? 'LUNAS' : 'Belum Lunas'}</span>
+              </button>
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <button onclick="clearOrRemoveBonRow(${originalIdx})" title="Kosongkan / Hapus baris"
+                class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer">
+                <i class="ph-bold ph-eraser"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateBonField(idx, field, val) {
+      periodData.bon[idx][field] = val;
+      triggerSave();
+      renderBon();
+      updateDashboardKPIs();
+    }
+
+    function formatAndSaveBon(idx, field, el, allowDecimal) {
+      const trimmed = el.value.trim();
+      periodData.bon[idx][field] = trimmed === '' ? '' : parseNum(trimmed);
+      triggerSave();
+      renderBon();
+      updateDashboardKPIs();
+    }
+
+    function toggleBonLunas(idx) {
+      periodData.bon[idx].lunas = !periodData.bon[idx].lunas;
+      triggerSave();
+      renderBon();
+      updateDashboardKPIs();
+    }
+
+    function addBonRow() {
+      periodData.bon.push({
+        id: 'bon_' + Date.now(),
+        tanggal: '',
+        pelanggan: '',
+        lapik: '',
+        totalHarga: '',
+        lunas: false,
+        catatanBayar: ''
+      });
+      triggerSave();
+      renderBon();
+      showToast('Baris baru ditambahkan pada Catatan Bon');
+    }
+
+    function clearOrRemoveBonRow(idx) {
+      if (periodData.bon.length > 31) {
+        periodData.bon.splice(idx, 1);
+      } else {
+        periodData.bon[idx] = {
+          id: periodData.bon[idx].id,
+          tanggal: '',
+          pelanggan: '',
+          lapik: '',
+          totalHarga: '',
+          lunas: false,
+          catatanBayar: ''
+        };
+      }
+      triggerSave();
+      renderBon();
+      updateDashboardKPIs();
+    }
+
+    function setBonFilter(filter) {
+      bonFilter = filter;
+      ['all', 'unpaid', 'paid'].forEach(f => {
+        const btn = document.getElementById('filter-bon-' + f);
+        if (f === filter) {
+          btn.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer';
+        }
+      });
+      renderBon();
+    }
+
+    // ==================== RENDER TAB 3: PEMBELIAN PAKAN ====================
+    function renderPakan() {
+      const tbody = document.getElementById('tbody-pakan');
+
+      let totalAll = 0;
+      let totalLunas = 0;
+      let totalBelum = 0;
+
+      periodData.pakan.forEach(item => {
+        const nominal = parseNum(item.totalHarga);
+        totalAll += nominal;
+        if (item.lunas) {
+          totalLunas += nominal;
+        } else {
+          totalBelum += nominal;
+        }
+      });
+
+      document.getElementById('sum-pakan-total').textContent = formatRupiah(totalAll);
+      document.getElementById('sum-pakan-lunas').textContent = formatRupiah(totalLunas);
+      document.getElementById('sum-pakan-belum').textContent = formatRupiah(totalBelum);
+
+      const filteredRows = periodData.pakan
+        .map((item, originalIdx) => ({ item, originalIdx }))
+        .filter(({ item }) => {
+          if (pakanFilter === 'paid') return item.lunas;
+          if (pakanFilter === 'unpaid') return !item.lunas && (item.jenisPakan || parseNum(item.totalHarga) > 0);
+          return true;
+        });
+
+      if (filteredRows.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="py-8 text-center text-slate-400 text-xs">
+              Tidak ada data pembelian pakan pada filter yang dipilih.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      tbody.innerHTML = filteredRows.map(({ item, originalIdx }) => {
+        const isFilled = item.jenisPakan || parseNum(item.totalHarga) > 0;
+        const rowClass = item.lunas
+          ? 'bg-emerald-50/40'
+          : (isFilled ? 'bg-amber-50/30' : 'bg-white hover:bg-slate-50');
+
+        return `
+          <tr class="${rowClass} transition-colors">
+            <td class="border border-slate-200 px-2 py-1.5 text-center font-bold text-slate-600">${originalIdx + 1}</td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" value="${escapeHTML(item.tanggal)}"
+                onchange="updatePakanField(${originalIdx}, 'tanggal', this.value)"
+                placeholder="Senin, 01/${String(currentMonth + 1).padStart(2, '0')}"
+                class="cell-input text-slate-700" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" value="${escapeHTML(item.jenisPakan)}"
+                onchange="updatePakanField(${originalIdx}, 'jenisPakan', this.value)"
+                placeholder="Contoh: Konsentrat / Jagung / Dedak..."
+                class="cell-input font-semibold text-slate-900" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" inputmode="decimal" value="${item.jumlah !== '' ? formatRibuan(parseNum(item.jumlah), true) : ''}"
+                onfocus="unformatInput(this)"
+                onblur="updatePakanNumeric(${originalIdx}, 'jumlah', this)"
+                placeholder="0"
+                class="cell-input text-right font-semibold text-slate-800" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1">
+              <input type="text" inputmode="numeric" value="${item.hargaSatuan !== '' ? formatRibuan(parseNum(item.hargaSatuan), false) : ''}"
+                onfocus="unformatInput(this)"
+                onblur="updatePakanNumeric(${originalIdx}, 'hargaSatuan', this)"
+                placeholder="Rp 0"
+                class="cell-input text-right font-semibold text-slate-800" />
+            </td>
+            <td class="border border-slate-200 px-1.5 py-1 ${item.totalManual ? 'cell-manual' : 'cell-auto'}">
+              <input type="text" inputmode="numeric" value="${item.totalHarga !== '' ? formatRibuan(parseNum(item.totalHarga), false) : ''}"
+                onfocus="unformatInput(this)"
+                onblur="updatePakanTotalManual(${originalIdx}, this)"
+                ondblclick="recalcPakanRow(${originalIdx})"
+                title="Otomatis: Jumlah × Harga Satuan (klik ganda untuk hitung ulang otomatis)"
+                placeholder="Rp 0"
+                class="cell-input text-right font-bold text-slate-900" />
+            </td>
+            <td class="border border-slate-200 px-2 py-1 text-center">
+              <button onclick="togglePakanLunas(${originalIdx})"
+                class="inline-flex items-center justify-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer w-full ${
+                  item.lunas
+                    ? 'bg-emerald-600 text-white shadow-xs'
+                    : 'bg-slate-100 hover:bg-rose-100 text-slate-600 hover:text-rose-800 border border-slate-300'
+                }">
+                <i class="ph-bold ${item.lunas ? 'ph-check-circle' : 'ph-clock'}"></i>
+                <span>${item.lunas ? 'LUNAS' : 'Belum Lunas'}</span>
+              </button>
+            </td>
+            <td class="border border-slate-200 px-1 py-1 text-center">
+              <button onclick="clearOrRemovePakanRow(${originalIdx})" title="Kosongkan / Hapus baris"
+                class="p-1.5 text-slate-400 hover:text-red-600 rounded-lg hover:bg-red-50 transition cursor-pointer">
+                <i class="ph-bold ph-eraser"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updatePakanField(idx, field, val) {
+      periodData.pakan[idx][field] = val;
+      triggerSave();
+      renderAll();
+    }
+
+    function updatePakanNumeric(idx, field, el) {
+      const trimmed = el.value.trim();
+      periodData.pakan[idx][field] = trimmed === '' ? '' : parseNum(trimmed);
+
+      const row = periodData.pakan[idx];
+      if (!row.totalManual) {
+        const qty = parseNum(row.jumlah);
+        const price = parseNum(row.hargaSatuan);
+        row.totalHarga = (qty > 0 && price > 0) ? Math.round(qty * price) : '';
+      }
+      triggerSave();
+      renderAll();
+    }
+
+    function updatePakanTotalManual(idx, el) {
+      const trimmed = el.value.trim();
+      if (trimmed === '') {
+        periodData.pakan[idx].totalManual = false;
+        const qty = parseNum(periodData.pakan[idx].jumlah);
+        const price = parseNum(periodData.pakan[idx].hargaSatuan);
+        periodData.pakan[idx].totalHarga = (qty > 0 && price > 0) ? Math.round(qty * price) : '';
+      } else {
+        periodData.pakan[idx].totalManual = true;
+        periodData.pakan[idx].totalHarga = parseNum(trimmed);
+      }
+      triggerSave();
+      renderAll();
+    }
+
+    function recalcPakanRow(idx) {
+      const row = periodData.pakan[idx];
+      row.totalManual = false;
+      const qty = parseNum(row.jumlah);
+      const price = parseNum(row.hargaSatuan);
+      row.totalHarga = (qty > 0 && price > 0) ? Math.round(qty * price) : '';
+      triggerSave();
+      renderAll();
+      showToast('Total harga baris dihitung ulang otomatis');
+    }
+
+    function togglePakanLunas(idx) {
+      periodData.pakan[idx].lunas = !periodData.pakan[idx].lunas;
+      triggerSave();
+      renderAll();
+    }
+
+    function addPakanRow() {
+      periodData.pakan.push({
+        id: 'pakan_' + Date.now(),
+        tanggal: '',
+        jenisPakan: '',
+        jumlah: '',
+        hargaSatuan: '',
+        totalHarga: '',
+        totalManual: false,
+        lunas: false
+      });
+      triggerSave();
+      renderPakan();
+      showToast('Baris baru ditambahkan pada Pembelian Pakan');
+    }
+
+    function clearOrRemovePakanRow(idx) {
+      if (periodData.pakan.length > 15) {
+        periodData.pakan.splice(idx, 1);
+      } else {
+        periodData.pakan[idx] = {
+          id: periodData.pakan[idx].id,
+          tanggal: '',
+          jenisPakan: '',
+          jumlah: '',
+          hargaSatuan: '',
+          totalHarga: '',
+          totalManual: false,
+          lunas: false
+        };
+      }
+      triggerSave();
+      renderAll();
+    }
+
+    function setPakanFilter(filter) {
+      pakanFilter = filter;
+      ['all', 'unpaid', 'paid'].forEach(f => {
+        const btn = document.getElementById('filter-pakan-' + f);
+        if (f === filter) {
+          btn.className = 'px-3 py-1.5 rounded-lg bg-white text-slate-900 shadow-xs cursor-pointer';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 cursor-pointer';
+        }
+      });
+      renderPakan();
+    }
+
+    // ==================== DASHBOARD KPI GLOBAL ====================
+    function updateDashboardKPIs() {
+      const { lastStok, lastKas, totals } = calculateHarianRows();
+
+      const finalStok = periodData.rekap.stokAkhirManual !== null
+        ? parseNum(periodData.rekap.stokAkhirManual)
+        : lastStok;
+      const finalKas = getFinalKasBulan(lastKas);
+
+      // KPI 1: Stok Telur Sisa
+      document.getElementById('kpi-stok-sisa').textContent = formatRibuan(finalStok, true);
+      document.getElementById('kpi-stok-unit').textContent = `${periodData.rekap.satuanStok || 'Butir / Kg'} (Akhir Bulan)`;
+
+      // KPI 2: Penjualan Tunai
+      const totalPenjualan = totals.sumUangTelur + totals.sumUangPakan;
+      document.getElementById('kpi-total-penjualan').textContent = formatRupiah(totalPenjualan);
+      document.getElementById('kpi-rincian-penjualan').textContent =
+        `Telur: ${formatRupiah(totals.sumUangTelur)} • Pakan: ${formatRupiah(totals.sumUangPakan)}`;
+
+      // KPI 3: Pengeluaran Pakan
+      let totalBeliPakan = 0, pakanBelumLunas = 0;
+      periodData.pakan.forEach(p => {
+        const nom = parseNum(p.totalHarga);
+        totalBeliPakan += nom;
+        if (!p.lunas) pakanBelumLunas += nom;
+      });
+      document.getElementById('kpi-pengeluaran-pakan').textContent = formatRupiah(totalBeliPakan);
+      document.getElementById('kpi-pakan-belum-lunas').textContent = `Belum lunas: ${formatRupiah(pakanBelumLunas)}`;
+
+      // KPI 4: Bon Belum Lunas
+      let bonBelumLunas = 0, bonBelumCount = 0;
+      periodData.bon.forEach(b => {
+        const nom = parseNum(b.totalHarga);
+        if (!b.lunas && (nom > 0 || b.pelanggan.trim() !== '')) {
+          bonBelumLunas += nom;
+          bonBelumCount++;
+        }
+      });
+      document.getElementById('kpi-bon-piutang').textContent = formatRupiah(bonBelumLunas);
+      document.getElementById('kpi-bon-count').textContent = `${bonBelumCount} pelanggan belum lunas`;
+
+      // KPI 5: Sisa Kas Akhir
+      document.getElementById('kpi-sisa-kas').textContent = formatRupiah(finalKas);
+    }
+
+    function renderAll() {
+      renderHarian();
+      renderBon();
+      renderPakan();
+      updateDashboardKPIs();
+    }
+
+    // ==================== NAVIGASI TAB ====================
+    function switchTab(tabName) {
+      activeTab = tabName;
+      const tabs = ['harian', 'bon', 'pakan'];
+
+      tabs.forEach(t => {
+        const panel = document.getElementById('panel-' + t);
+        const btn = document.getElementById('tab-btn-' + t);
+        if (t === tabName) {
+          panel.classList.remove('hidden');
+          btn.className = 'tab-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer bg-red-700 text-white shadow';
+        } else {
+          panel.classList.add('hidden');
+          btn.className = 'tab-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-bold text-xs sm:text-sm transition cursor-pointer text-slate-600 hover:bg-slate-100';
+        }
+      });
+    }
+
+    // ==================== CETAK / PDF A4 SESUAI STRUKTUR FILE ASLI ====================
+    function printActiveTab() {
+      const printArea = document.getElementById('print-area');
+      const orientStyle = document.getElementById('dynamic-print-orientation');
+      const namaBulan = NAMA_BULAN[currentMonth];
+
+      if (activeTab === 'harian') {
+        // A4 Landscape 2 Halaman (Tgl 1-16 & Tgl 17-31 + Rekapitulasi)
+        orientStyle.innerHTML = `@page { size: A4 landscape; margin: 7mm 8mm; }`;
+        const { rows, lastStok, lastKas } = calculateHarianRows();
+        const page1Rows = rows.slice(0, 16);
+        const page2Rows = rows.slice(16, 31);
+
+        const finalStok = periodData.rekap.stokAkhirManual !== null
+          ? parseNum(periodData.rekap.stokAkhirManual)
+          : lastStok;
+        const finalKas = getFinalKasBulan(lastKas);
+
+        const buildHarianTable = (subset) => `
+          <table class="print-table print-table-tall">
+            <thead>
+              <tr class="print-header-red" style="font-size:8.5pt;">
+                <th style="width:28px;">TGL</th>
+                <th style="width:65px;">HARI</th>
+                <th style="width:58px;">TELUR<br/>MASUK 1</th>
+                <th style="width:58px;">TELUR<br/>MASUK 2</th>
+                <th style="width:58px;">TELUR<br/>MASUK 3</th>
+                <th style="width:58px;">TELUR<br/>MASUK 4</th>
+                <th style="width:58px;">TELUR<br/>MASUK 5</th>
+                <th style="width:58px;">TELUR<br/>KELUAR</th>
+                <th style="width:92px;">UANG PENJUALAN<br/>TELUR</th>
+                <th style="width:48px;">STOK<br/>RETAK</th>
+                <th style="width:68px;">TOTAL STOK<br/>SISA</th>
+                <th style="width:92px;">UANG PENJUALAN<br/>PAKAN</th>
+                <th style="width:98px;">SISA KAS</th>
+                <th>KET</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subset.map(r => {
+                const showStok = r.hasInput || parseNum(periodData.stokAwal) !== 0 || r.stokSisaManual !== null;
+                const showKas = r.hasInput || parseNum(periodData.kasAwal) !== 0 || r.sisaKasManual !== null;
+                return `
+                  <tr>
+                    <td style="text-align:center;font-weight:bold;">${r.tgl}</td>
+                    <td>${escapeHTML(r.hari)}</td>
+                    <td style="text-align:right;">${r.masuk1 !== '' ? formatRibuan(parseNum(r.masuk1), true) : ''}</td>
+                    <td style="text-align:right;">${r.masuk2 !== '' ? formatRibuan(parseNum(r.masuk2), true) : ''}</td>
+                    <td style="text-align:right;">${r.masuk3 !== '' ? formatRibuan(parseNum(r.masuk3), true) : ''}</td>
+                    <td style="text-align:right;">${r.masuk4 !== '' ? formatRibuan(parseNum(r.masuk4), true) : ''}</td>
+                    <td style="text-align:right;">${r.masuk5 !== '' ? formatRibuan(parseNum(r.masuk5), true) : ''}</td>
+                    <td style="text-align:right;">${r.keluar !== '' ? formatRibuan(parseNum(r.keluar), true) : ''}</td>
+                    <td style="text-align:left;">Rp. ${r.uangTelur !== '' ? formatRibuan(parseNum(r.uangTelur), false) : ''}</td>
+                    <td style="text-align:right;">${r.retak !== '' ? formatRibuan(parseNum(r.retak), true) : ''}</td>
+                    <td style="text-align:right;font-weight:bold;">${showStok ? formatRibuan(r.computedStok, true) : ''}</td>
+                    <td style="text-align:left;">Rp. ${r.uangPakan !== '' ? formatRibuan(parseNum(r.uangPakan), false) : ''}</td>
+                    <td style="text-align:left;font-weight:bold;">Rp. ${showKas ? formatRibuan(r.computedKas, false) : ''}</td>
+                    <td>${escapeHTML(r.ket)}</td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        `;
+
+        printArea.innerHTML = `
+          <!-- HALAMAN 1: TANGGAL 1 - 16 -->
+          <div class="print-page">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;">
+              <div style="font-size:10pt;font-weight:bold;">Bulan: ${namaBulan}</div>
+              <div style="font-size:13pt;font-weight:bold;letter-spacing:0.5px;color:#991b1b;">LAPORAN PENJUALAN &amp; STOK HARIAN</div>
+              <div style="font-size:10pt;font-weight:bold;">Tahun: ${currentYear}</div>
+            </div>
+            ${buildHarianTable(page1Rows)}
+            <div style="display:flex;justify-content:space-between;margin-top:6px;font-size:8.5pt;color:#333;">
+              <span>Stok Awal: ${formatRibuan(parseNum(periodData.stokAwal), true)} | Kas Awal: ${formatRupiah(parseNum(periodData.kasAwal))}</span>
+              <span>Halaman 1 dari 2</span>
+            </div>
+          </div>
+
+          <!-- HALAMAN 2: TANGGAL 17 - 31 + REKAPITULASI AKHIR BULAN -->
+          <div class="print-page">
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:6px;">
+              <div style="font-size:10pt;font-weight:bold;">Bulan: ${namaBulan}</div>
+              <div style="font-size:13pt;font-weight:bold;letter-spacing:0.5px;color:#991b1b;">LAPORAN PENJUALAN &amp; STOK HARIAN</div>
+              <div style="font-size:10pt;font-weight:bold;">Tahun: ${currentYear}</div>
+            </div>
+            ${buildHarianTable(page2Rows)}
+
+            <!-- BLOK REKAPITULASI AKHIR BULAN -->
+            <div style="margin-top:10px;border:1.5px solid #000;padding:8px 12px;display:flex;justify-content:space-between;align-items:flex-start;gap:16px;">
+              <div style="flex:1;">
+                <div style="font-weight:bold;font-size:10pt;color:#991b1b;margin-bottom:6px;text-decoration:underline;">
+                  REKAPITULASI AKHIR BULAN
+                </div>
+                <table style="font-size:9.5pt;border-collapse:collapse;">
+                  <tr>
+                    <td style="padding:2px 8px 2px 0;font-weight:bold;">Total Sisa Stok Telur</td>
+                    <td style="padding:2px 6px;">:</td>
+                    <td style="padding:2px 6px;font-weight:bold;">${formatRibuan(finalStok, true)} (${escapeHTML(periodData.rekap.satuanStok)})</td>
+                  </tr>
+                  <tr>
+                    <td style="padding:2px 8px 2px 0;font-weight:bold;">Sisa Kas Akhir Bulan</td>
+                    <td style="padding:2px 6px;">:</td>
+                    <td style="padding:2px 6px;font-weight:bold;">Rp. ${formatRibuan(finalKas, false)}</td>
+                  </tr>
+                </table>
+              </div>
+              <div style="width:230px;text-align:center;font-size:9.5pt;">
+                <div>Dibuat oleh:</div>
+                <div style="height:36px;"></div>
+                <div style="font-weight:bold;border-top:1px solid #000;padding-top:3px;">
+                  ${escapeHTML(periodData.rekap.dibuatOleh) || '( .................................... )'}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeTab === 'bon') {
+        // A4 Portrait 2 Halaman (No 1-16 & No 17-31+ + Tanda Tangan Manajer)
+        orientStyle.innerHTML = `@page { size: A4 portrait; margin: 10mm 10mm; }`;
+        const rows = periodData.bon;
+        const page1 = rows.slice(0, 16);
+        const page2 = rows.slice(16);
+
+        const buildBonTable = (subset, startIdx) => `
+          <table class="print-table print-table-bon">
+            <thead>
+              <tr class="print-header-red" style="font-size:9pt;">
+                <th style="width:36px;">NO</th>
+                <th style="width:125px;">HARI / TANGGAL</th>
+                <th>NAMA PELANGGAN</th>
+                <th style="width:90px;">JUMLAH<br/>(LAPIK)</th>
+                <th style="width:125px;">TOTAL HARGA (RP)</th>
+                <th style="width:72px;">LUNAS</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${subset.map((r, i) => `
+                <tr>
+                  <td style="text-align:center;font-weight:bold;">${startIdx + i + 1}</td>
+                  <td>${escapeHTML(r.tanggal)}</td>
+                  <td>${escapeHTML(r.pelanggan)}</td>
+                  <td style="text-align:right;">${r.lapik !== '' ? formatRibuan(parseNum(r.lapik), true) : ''}</td>
+                  <td style="text-align:left;">Rp. ${r.totalHarga !== '' ? formatRibuan(parseNum(r.totalHarga), false) : ''}</td>
+                  <td style="text-align:center;font-weight:bold;">${r.lunas ? '✓ LUNAS' : ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+
+        printArea.innerHTML = `
+          <!-- HALAMAN 1 -->
+          <div class="print-page">
+            <div style="text-align:center;margin-bottom:10px;">
+              <div style="font-size:14pt;font-weight:bold;color:#991b1b;">CATATAN BON PENJUALAN TELUR</div>
+              <div style="font-size:10pt;color:#333;">Pencatatan Penjualan / Pembayaran Bon Pelanggan — Periode ${namaBulan} ${currentYear}</div>
+            </div>
+            ${buildBonTable(page1, 0)}
+            <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:8.5pt;">
+              <span>Catatan Bon Penjualan Telur</span>
+              <span>Page 1 of 2</span>
+            </div>
+          </div>
+
+          <!-- HALAMAN 2 -->
+          <div class="print-page">
+            <div style="text-align:center;margin-bottom:8px;">
+              <div style="font-size:12pt;font-weight:bold;color:#991b1b;">CATATAN BON PENJUALAN TELUR (LANJUTAN)</div>
+              <div style="font-size:9.5pt;color:#333;">Periode ${namaBulan} ${currentYear}</div>
+            </div>
+            ${buildBonTable(page2, 16)}
+
+            <div style="display:flex;justify-content:space-between;align-items:flex-end;margin-top:18px;">
+              <div style="font-size:8.5pt;">
+                Catatan Bon Penjualan Telur<br/>
+                Page 2 of 2
+              </div>
+              <div style="text-align:center;width:210px;font-size:10pt;">
+                <div>Hormat Kami / Manajer,</div>
+                <div style="height:52px;"></div>
+                <div style="font-weight:bold;">
+                  ${periodData.bonManajer ? `( ${escapeHTML(periodData.bonManajer)} )` : '( ........................................ )'}
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (activeTab === 'pakan') {
+        // A4 Portrait 1 Halaman (No 1-15 atau sesuai baris)
+        orientStyle.innerHTML = `@page { size: A4 portrait; margin: 10mm 10mm; }`;
+        let totalAll = 0;
+        periodData.pakan.forEach(p => { totalAll += parseNum(p.totalHarga); });
+
+        printArea.innerHTML = `
+          <div class="print-page">
+            <div style="text-align:center;margin-bottom:12px;">
+              <div style="font-size:14pt;font-weight:bold;color:#991b1b;">CATATAN PENGELUARAN PEMBELIAN PAKAN</div>
+              <div style="font-size:10pt;color:#333;">Pencatatan Biaya Pembelian Pakan Ternak — Periode ${namaBulan} ${currentYear}</div>
+            </div>
+
+            <table class="print-table print-table-pakan">
+              <thead>
+                <tr class="print-header-amber" style="font-size:8.8pt;">
+                  <th style="width:34px;">NO</th>
+                  <th style="width:112px;">HARI /<br/>TANGGAL</th>
+                  <th>JENIS PAKAN</th>
+                  <th style="width:82px;">JUMLAH<br/>(KARUNG/KG)</th>
+                  <th style="width:112px;">HARGA/KARUNG<br/>ATAU KILO</th>
+                  <th style="width:118px;">TOTAL HARGA</th>
+                  <th style="width:65px;">LUNAS</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${periodData.pakan.map((r, i) => `
+                  <tr>
+                    <td style="text-align:center;font-weight:bold;">${i + 1}</td>
+                    <td>${escapeHTML(r.tanggal)}</td>
+                    <td>${escapeHTML(r.jenisPakan)}</td>
+                    <td style="text-align:right;">${r.jumlah !== '' ? formatRibuan(parseNum(r.jumlah), true) : ''}</td>
+                    <td style="text-align:left;">Rp. ${r.hargaSatuan !== '' ? formatRibuan(parseNum(r.hargaSatuan), false) : ''}</td>
+                    <td style="text-align:left;font-weight:bold;">Rp. ${r.totalHarga !== '' ? formatRibuan(parseNum(r.totalHarga), false) : ''}</td>
+                    <td style="text-align:center;font-weight:bold;">${r.lunas ? '✓ LUNAS' : ''}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="print-sub-yellow">
+                  <td colspan="5" style="text-align:right;font-weight:bold;padding:6px;">TOTAL PENGELUARAN PEMBELIAN PAKAN</td>
+                  <td colspan="2" style="text-align:left;font-weight:bold;padding:6px;">Rp. ${formatRibuan(totalAll, false)}</td>
+                </tr>
+              </tfoot>
+            </table>
+
+            <div style="display:flex;justify-content:space-between;margin-top:12px;font-size:8.5pt;">
+              <span>Catatan Pengeluaran Pembelian Pakan</span>
+              <span>Page 1 of 1</span>
+            </div>
+          </div>
+        `;
+      }
+
+      setTimeout(() => {
+        window.print();
+      }, 120);
+    }
+
+    // ==================== EKSPOR EXCEL / CSV & BACKUP JSON ====================
+    function toggleExportMenu() {
+      const dd = document.getElementById('export-dropdown');
+      dd.classList.toggle('hidden');
+    }
+
+    document.addEventListener('click', (e) => {
+      const btn = document.getElementById('btn-export-menu');
+      const dd = document.getElementById('export-dropdown');
+      if (btn && dd && !btn.contains(e.target) && !dd.contains(e.target)) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    function downloadFile(content, filename, mimeType) {
+      const blob = new Blob([content], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function exportCurrentTabCSV() {
+      toggleExportMenu();
+      const periodeSlug = `${NAMA_BULAN[currentMonth]}_${currentYear}`;
+      let csvRows = [];
+      let filename = '';
+
+      if (activeTab === 'harian') {
+        filename = `Laporan_Penjualan_Stok_Harian_${periodeSlug}.csv`;
+        const { rows } = calculateHarianRows();
+        csvRows.push(['TGL', 'HARI', 'TELUR MASUK 1', 'TELUR MASUK 2', 'TELUR MASUK 3', 'TELUR MASUK 4', 'TELUR MASUK 5', 'TELUR KELUAR', 'UANG PENJUALAN TELUR', 'STOK RETAK', 'TOTAL STOK SISA', 'UANG PENJUALAN PAKAN', 'SISA KAS', 'KET']);
+        rows.forEach(r => {
+          csvRows.push([
+            r.tgl,
+            r.hari,
+            parseNum(r.masuk1),
+            parseNum(r.masuk2),
+            parseNum(r.masuk3),
+            parseNum(r.masuk4),
+            parseNum(r.masuk5),
+            parseNum(r.keluar),
+            parseNum(r.uangTelur),
+            parseNum(r.retak),
+            r.computedStok,
+            parseNum(r.uangPakan),
+            r.computedKas,
+            r.ket
+          ]);
+        });
+      } else if (activeTab === 'bon') {
+        filename = `Catatan_Bon_Penjualan_Telur_${periodeSlug}.csv`;
+        csvRows.push(['NO', 'HARI/TANGGAL', 'NAMA PELANGGAN', 'JUMLAH (LAPIK)', 'TOTAL HARGA (RP)', 'STATUS LUNAS']);
+        periodData.bon.forEach((r, i) => {
+          csvRows.push([i + 1, r.tanggal, r.pelanggan, parseNum(r.lapik), parseNum(r.totalHarga), r.lunas ? 'LUNAS' : 'BELUM LUNAS']);
+        });
+      } else {
+        filename = `Catatan_Pembelian_Pakan_${periodeSlug}.csv`;
+        csvRows.push(['NO', 'HARI/TANGGAL', 'JENIS PAKAN', 'JUMLAH (KARUNG/KG)', 'HARGA SATUAN (RP)', 'TOTAL HARGA (RP)', 'STATUS LUNAS']);
+        periodData.pakan.forEach((r, i) => {
+          csvRows.push([i + 1, r.tanggal, r.jenisPakan, parseNum(r.jumlah), parseNum(r.hargaSatuan), parseNum(r.totalHarga), r.lunas ? 'LUNAS' : 'BELUM LUNAS']);
+        });
+      }
+
+      // Gunakan pemisah titik koma (;) agar langsung terpisah kolom di Excel regional Indonesia
+      const csvString = '\uFEFF' + csvRows.map(row =>
+        row.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(';')
+      ).join('\n');
+
+      downloadFile(csvString, filename, 'text/csv;charset=utf-8;');
+      showToast('File CSV berhasil diunduh');
+    }
+
+    function exportAllExcelWorkbook() {
+      toggleExportMenu();
+      const periodeSlug = `${NAMA_BULAN[currentMonth]}_${currentYear}`;
+      const { rows } = calculateHarianRows();
+
+      const htmlExcel = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+        <head><meta charset="UTF-8" /></head>
+        <body>
+          <h3>1. LAPORAN PENJUALAN &amp; STOK HARIAN (${NAMA_BULAN[currentMonth]} ${currentYear})</h3>
+          <table border="1">
+            <tr style="background:#991b1b;color:#fff;font-weight:bold;">
+              <th>TGL</th><th>HARI</th><th>TELUR MASUK 1</th><th>TELUR MASUK 2</th><th>TELUR MASUK 3</th><th>TELUR MASUK 4</th><th>TELUR MASUK 5</th>
+              <th>TELUR KELUAR</th><th>UANG PENJUALAN TELUR</th><th>STOK RETAK</th><th>TOTAL STOK SISA</th>
+              <th>UANG PENJUALAN PAKAN</th><th>SISA KAS</th><th>KET</th>
+            </tr>
+            ${rows.map(r => `
+              <tr>
+                <td>${r.tgl}</td><td>${escapeHTML(r.hari)}</td>
+                <td>${parseNum(r.masuk1)}</td><td>${parseNum(r.masuk2)}</td><td>${parseNum(r.masuk3)}</td><td>${parseNum(r.masuk4)}</td><td>${parseNum(r.masuk5)}</td>
+                <td>${parseNum(r.keluar)}</td><td>${parseNum(r.uangTelur)}</td><td>${parseNum(r.retak)}</td>
+                <td>${r.computedStok}</td><td>${parseNum(r.uangPakan)}</td><td>${r.computedKas}</td>
+                <td>${escapeHTML(r.ket)}</td>
+              </tr>
+            `).join('')}
+          </table>
+          <br/>
+          <h3>2. CATATAN BON PENJUALAN TELUR</h3>
+          <table border="1">
+            <tr style="background:#991b1b;color:#fff;font-weight:bold;">
+              <th>NO</th><th>HARI/TANGGAL</th><th>NAMA PELANGGAN</th><th>JUMLAH (LAPIK)</th><th>TOTAL HARGA (RP)</th><th>LUNAS</th>
+            </tr>
+            ${periodData.bon.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td><td>${escapeHTML(r.tanggal)}</td><td>${escapeHTML(r.pelanggan)}</td>
+                <td>${parseNum(r.lapik)}</td><td>${parseNum(r.totalHarga)}</td><td>${r.lunas ? 'LUNAS' : 'BELUM LUNAS'}</td>
+              </tr>
+            `).join('')}
+          </table>
+          <br/>
+          <h3>3. CATATAN PENGELUARAN PEMBELIAN PAKAN</h3>
+          <table border="1">
+            <tr style="background:#d97706;color:#fff;font-weight:bold;">
+              <th>NO</th><th>HARI/TANGGAL</th><th>JENIS PAKAN</th><th>JUMLAH (KARUNG/KG)</th><th>HARGA SATUAN</th><th>TOTAL HARGA</th><th>LUNAS</th>
+            </tr>
+            ${periodData.pakan.map((r, i) => `
+              <tr>
+                <td>${i + 1}</td><td>${escapeHTML(r.tanggal)}</td><td>${escapeHTML(r.jenisPakan)}</td>
+                <td>${parseNum(r.jumlah)}</td><td>${parseNum(r.hargaSatuan)}</td><td>${parseNum(r.totalHarga)}</td>
+                <td>${r.lunas ? 'LUNAS' : 'BELUM LUNAS'}</td>
+              </tr>
+            `).join('')}
+          </table>
+        </body>
+        </html>
+      `;
+
+      downloadFile(htmlExcel, `Pembukuan_Lengkap_Telur_Pakan_${periodeSlug}.xls`, 'application/vnd.ms-excel;charset=utf-8;');
+      showToast('File Excel gabungan 3 formulir diunduh');
+    }
+
+    function backupJSON() {
+      toggleExportMenu();
+      const allBackup = {};
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STORAGE_KEY_PREFIX)) {
+          allBackup[k] = JSON.parse(localStorage.getItem(k));
+        }
+      }
+      const dateStr = new Date().toISOString().slice(0, 10);
+      downloadFile(JSON.stringify(allBackup, null, 2), `Backup_Pembukuan_Telur_Pakan_${dateStr}.json`, 'application/json');
+      showToast('Cadangan seluruh periode berhasil disimpan');
+    }
+
+    function restoreJSON(event) {
+      toggleExportMenu();
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          let count = 0;
+          Object.keys(parsed).forEach(k => {
+            if (k.startsWith(STORAGE_KEY_PREFIX)) {
+              localStorage.setItem(k, JSON.stringify(parsed[k]));
+              count++;
+            }
+          });
+          if (count > 0) {
+            loadPeriodData(currentYear, currentMonth);
+            renderAll();
+            showToast(`Berhasil memulihkan ${count} periode data!`);
+          } else {
+            showToast('Format file cadangan tidak dikenali');
+          }
+        } catch (err) {
+          showToast('Gagal membaca file JSON');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    }
+
+    // ==================== MODAL & TOAST HELPERS ====================
+    let modalConfirmCallback = null;
+
+    function openResetModal() {
+      toggleExportMenu();
+      const modal = document.getElementById('custom-modal');
+      document.getElementById('modal-title').textContent = `Reset Data ${NAMA_BULAN[currentMonth]} ${currentYear}?`;
+      document.getElementById('modal-message').textContent =
+        'Seluruh catatan Laporan Harian, Bon Telur, dan Pembelian Pakan pada bulan & tahun ini akan dikosongkan. Data bulan lain tetap aman.';
+      modalConfirmCallback = () => {
+        periodData = createDefaultPeriodData(currentYear, currentMonth);
+        triggerSave();
+        renderAll();
+        closeModal();
+        showToast(`Data ${NAMA_BULAN[currentMonth]} ${currentYear} telah direset`);
+      };
+      modal.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('custom-modal').classList.add('hidden');
+      modalConfirmCallback = null;
+    }
+
+    document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+      if (typeof modalConfirmCallback === 'function') modalConfirmCallback();
+    });
+
+    let toastTimeout = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-text').textContent = msg;
+      banner.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 2800);
+    }
+
+    // ==================== EVENT LISTENERS AWAL & PERIODE ====================
+    function initSelectors() {
+      const selMonth = document.getElementById('select-month');
+      const selYear = document.getElementById('select-year');
+
+      // Isi pilihan tahun secara dinamis agar tahun berjalan selalu tersedia.
+      // Sediakan tahun sebelumnya dan 10 tahun ke depan.
+      const tahunMulai = Math.min(2023, currentYear - 5);
+      const tahunAkhir = Math.max(currentYear + 10, 2032);
+      selYear.innerHTML = '';
+      for (let y = tahunMulai; y <= tahunAkhir; y++) {
+        const opt = document.createElement('option');
+        opt.value = String(y);
+        opt.textContent = String(y);
+        opt.className = 'text-slate-900';
+        selYear.appendChild(opt);
+      }
+
+      selMonth.value = currentMonth;
+      selYear.value = currentYear;
+
+      const handlePeriodChange = () => {
+        currentMonth = parseInt(selMonth.value, 10);
+        currentYear = parseInt(selYear.value, 10);
+        loadPeriodData(currentYear, currentMonth);
+        renderAll();
+        if (cloudUser) loadCurrentPeriodFromCloud();
+        showToast(`Menampilkan periode ${NAMA_BULAN[currentMonth]} ${currentYear}`);
+      };
+
+      selMonth.addEventListener('change', handlePeriodChange);
+      selYear.addEventListener('change', handlePeriodChange);
+
+      // Listener Saldo Awal & Rekap
+      const inputStokAwal = document.getElementById('input-stok-awal');
+      inputStokAwal.addEventListener('focus', () => unformatInput(inputStokAwal));
+      inputStokAwal.addEventListener('blur', () => {
+        periodData.stokAwal = inputStokAwal.value.trim() === '' ? '' : parseNum(inputStokAwal.value);
+        triggerSave();
+        renderAll();
+      });
+
+      const inputKasAwal = document.getElementById('input-kas-awal');
+      inputKasAwal.addEventListener('focus', () => unformatInput(inputKasAwal));
+      inputKasAwal.addEventListener('blur', () => {
+        periodData.kasAwal = inputKasAwal.value.trim() === '' ? '' : parseNum(inputKasAwal.value);
+        triggerSave();
+        renderAll();
+      });
+
+      document.getElementById('toggle-sync-pakan').addEventListener('change', (e) => {
+        periodData.syncPakanKeKas = e.target.checked;
+        triggerSave();
+        renderAll();
+      });
+
+      const rekapStok = document.getElementById('rekap-stok-akhir');
+      rekapStok.addEventListener('focus', () => unformatInput(rekapStok));
+      rekapStok.addEventListener('blur', () => {
+        periodData.rekap.stokAkhirManual = rekapStok.value.trim() === '' ? null : parseNum(rekapStok.value);
+        triggerSave();
+        renderAll();
+      });
+
+      document.getElementById('rekap-satuan-stok').addEventListener('change', (e) => {
+        periodData.rekap.satuanStok = e.target.value;
+        triggerSave();
+        updateDashboardKPIs();
+      });
+
+      const rekapKas = document.getElementById('rekap-kas-akhir');
+      rekapKas.addEventListener('focus', () => unformatInput(rekapKas));
+      rekapKas.addEventListener('blur', () => {
+        periodData.rekap.kasAkhirManual = rekapKas.value.trim() === '' ? null : parseNum(rekapKas.value);
+        triggerSave();
+        renderAll();
+      });
+
+      document.getElementById('rekap-dibuat-oleh').addEventListener('input', (e) => {
+        periodData.rekap.dibuatOleh = e.target.value;
+        triggerSave();
+      });
+
+      document.getElementById('bon-nama-manajer').addEventListener('input', (e) => {
+        periodData.bonManajer = e.target.value;
+        triggerSave();
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initSelectors();
+      loadPeriodData(currentYear, currentMonth);
+      renderAll();
+      initCloud();
+    });
+  </script>
+</body>
+</html>
